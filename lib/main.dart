@@ -1,157 +1,460 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const InputDemoApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class InputDemoApp extends StatelessWidget {
+  const InputDemoApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Input Demo',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xff0f766e),
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xfff4efe6),
         useMaterial3: true,
       ),
-      home: const MyHomePage(title: 'Input Demo'),
+      home: const InputDemoPage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class InputDemoPage extends StatefulWidget {
+  const InputDemoPage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<InputDemoPage> createState() => _InputDemoPageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  PointerEvent? _lastEvent;
+class _InputDemoPageState extends State<InputDemoPage> {
+  final GlobalKey _surfaceKey = GlobalKey();
+  RecognizedInput? _lastInput;
 
-  void _setOutput(PointerEvent event) => setState(() {
-        _lastEvent = event;
-      });
+  void _captureInput(PointerEvent event) {
+    final renderObject =
+        _surfaceKey.currentContext?.findRenderObject() as RenderBox?;
+
+    setState(() {
+      _lastInput = RecognizedInput(
+        event: event,
+        localPosition:
+            renderObject?.globalToLocal(event.position) ?? event.localPosition,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final input = _lastInput;
+
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-      ),
-      body: Stack(
-        children: [
-          _lastEvent == null
-              ? const Center(
-                  child: Text("Not recognized",
-                      style: TextStyle(fontSize: 20, color: Colors.grey)))
-              : Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Card(
-                      elevation: 4,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              "Event: ${_lastEvent!.runtimeType}",
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary),
-                              textAlign: TextAlign.center,
-                            ),
-                            const Divider(height: 32),
-                            _buildInfoRow("Kind", _lastEvent!.kind.name),
-                            _buildInfoRow(
-                                "Pointer ID", _lastEvent!.pointer.toString()),
-                            _buildInfoRow("Position",
-                                "(${_lastEvent!.position.dx.toStringAsFixed(1)}, ${_lastEvent!.position.dy.toStringAsFixed(1)})"),
-                            _buildInfoRow("Pressure",
-                                "${_lastEvent!.pressure.toStringAsFixed(2)} (Min: ${_lastEvent!.pressureMin.toStringAsFixed(2)} / Max: ${_lastEvent!.pressureMax.toStringAsFixed(2)})"),
-                            _buildInfoRow("Orientation",
-                                _lastEvent!.orientation.toStringAsFixed(2)),
-                            _buildInfoRow("Buttons value",
-                                _lastEvent!.buttons.toString()),
-                            _buildInfoRow("Button bitmap",
-                                "0b${_lastEvent!.buttons.toRadixString(2).padLeft(8, '0')}"),
-                          ],
-                        ),
-                      ),
-                    ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Header(),
+              const SizedBox(height: 16),
+              Expanded(
+                child: Listener(
+                  onPointerDown: _captureInput,
+                  onPointerMove: _captureInput,
+                  onPointerHover: _captureInput,
+                  onPointerUp: _captureInput,
+                  onPointerCancel: _captureInput,
+                  behavior: HitTestBehavior.opaque,
+                  child: _InputSurface(
+                    key: _surfaceKey,
+                    input: input,
                   ),
                 ),
-          Listener(
-            onPointerDown: _setOutput,
-            onPointerMove: _setOutput,
-            onPointerUp: _setOutput,
-            onPointerCancel: _setOutput,
-            behavior: HitTestBehavior.opaque,
-            child: const SizedBox.expand(),
+              ),
+              const SizedBox(height: 16),
+              _DetailsPanel(input: input),
+            ],
           ),
-        ],
+        ),
       ),
     );
+  }
+}
+
+class RecognizedInput {
+  const RecognizedInput({
+    required this.event,
+    required this.localPosition,
+  });
+
+  final PointerEvent event;
+  final Offset localPosition;
+}
+
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Input Demo',
+          style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                color: const Color(0xff16302b),
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.2,
+              ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Tap, drag, hover, or use a stylus. The big amber dot is centered exactly where this app recognized the input.',
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: const Color(0xff5f6f69),
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InputSurface extends StatelessWidget {
+  const _InputSurface({super.key, required this.input});
+
+  final RecognizedInput? input;
+
+  static const double _dotSize = 86;
+
+  @override
+  Widget build(BuildContext context) {
+    final input = this.input;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xff103c35),
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2910302b),
+              blurRadius: 24,
+              offset: Offset(0, 14),
+            ),
+          ],
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const _SurfaceBackground(),
+            if (input == null)
+              const Center(
+                child: _EmptyState(),
+              )
+            else ...[
+              Positioned(
+                left: input.localPosition.dx - _dotSize / 2,
+                top: input.localPosition.dy - _dotSize / 2,
+                child: const IgnorePointer(
+                  child: _InputDot(size: _dotSize),
+                ),
+              ),
+              Positioned(
+                left: input.localPosition.dx - 1,
+                top: 0,
+                bottom: 0,
+                child: const IgnorePointer(
+                  child: _CrosshairLine.vertical(),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: input.localPosition.dy - 1,
+                child: const IgnorePointer(
+                  child: _CrosshairLine.horizontal(),
+                ),
+              ),
+              Positioned(
+                left: 18,
+                top: 18,
+                child: IgnorePointer(
+                  child: _CoordinateBadge(input: input),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SurfaceBackground extends StatelessWidget {
+  const _SurfaceBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _GridPainter(),
+      child: const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-0.8, -0.9),
+            radius: 1.4,
+            colors: [
+              Color(0xff24786d),
+              Color(0xff103c35),
+              Color(0xff09241f),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
+      ..strokeWidth = 1;
+
+    const spacing = 32.0;
+
+    for (var x = 0.0; x <= size.width; x += spacing) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+
+    for (var y = 0.0; y <= size.height; y += spacing) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
   }
 
-  Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 16, fontFamily: 'monospace'),
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.34),
+              width: 2,
             ),
+          ),
+          child: Icon(
+            Icons.touch_app_rounded,
+            color: Colors.white.withValues(alpha: 0.72),
+            size: 44,
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'No input recognized yet',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Interact anywhere in this panel.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InputDot extends StatelessWidget {
+  const _InputDot({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xffffb020),
+        border: Border.all(color: Colors.white, width: 5),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xffffb020).withValues(alpha: 0.55),
+            blurRadius: 34,
+            spreadRadius: 8,
+          ),
+          const BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 16,
+            offset: Offset(0, 8),
           ),
         ],
       ),
+      child: Center(
+        child: Container(
+          width: 12,
+          height: 12,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color(0xff103c35),
+          ),
+        ),
+      ),
     );
   }
+}
+
+class _CrosshairLine extends StatelessWidget {
+  const _CrosshairLine.vertical()
+      : width = 2,
+        height = double.infinity;
+
+  const _CrosshairLine.horizontal()
+      : width = double.infinity,
+        height = 2;
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      color: Colors.white.withValues(alpha: 0.2),
+    );
+  }
+}
+
+class _CoordinateBadge extends StatelessWidget {
+  const _CoordinateBadge({required this.input});
+
+  final RecognizedInput input;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Text(
+          'recognized: ${_formatOffset(input.localPosition)}',
+          style: const TextStyle(
+            color: Color(0xff16302b),
+            fontFeatures: [FontFeature.tabularFigures()],
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailsPanel extends StatelessWidget {
+  const _DetailsPanel({required this.input});
+
+  final RecognizedInput? input;
+
+  @override
+  Widget build(BuildContext context) {
+    final input = this.input;
+
+    return Card(
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: input == null
+            ? const Text(
+                'Waiting for a pointer event...',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xff6b756f),
+                  fontWeight: FontWeight.w700,
+                ),
+              )
+            : Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _InfoChip('Event', input.event.runtimeType.toString()),
+                  _InfoChip('Kind', input.event.kind.name),
+                  _InfoChip('Pointer', input.event.pointer.toString()),
+                  _InfoChip('Local', _formatOffset(input.localPosition)),
+                  _InfoChip('Global', _formatOffset(input.event.position)),
+                  _InfoChip(
+                      'Pressure', input.event.pressure.toStringAsFixed(2)),
+                  _InfoChip(
+                      'Buttons', '0b${input.event.buttons.toRadixString(2)}'),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xffedf6f3),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xffd6e8e2)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: RichText(
+          text: TextSpan(
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: const Color(0xff16302b),
+                ),
+            children: [
+              TextSpan(
+                text: '$label: ',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              TextSpan(text: value),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _formatOffset(Offset offset) {
+  return '(${offset.dx.toStringAsFixed(1)}, ${offset.dy.toStringAsFixed(1)})';
 }
